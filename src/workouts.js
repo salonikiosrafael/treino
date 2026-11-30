@@ -147,3 +147,17 @@ export function supersetInfo(items) {
 }
 
 export const supersetName = size => (size === 2 ? 'Biset' : size === 3 ? 'Triset' : 'Superset');
+
+/** Leva para o treino as mudanças feitas numa sessão (trocas, inclusões e remoções — ver planChanges). */
+export function applyPlanChanges(workoutId, ch) {
+  const swap = new Map(ch.swapped.map(x => [x.itemUid, x.to]));
+  const gone = new Set(ch.removed.map(x => x.itemUid));
+  return updateItems(workoutId, items => normalizeSupersets([
+    ...items.filter(it => !gone.has(it.uid)).map(it => {
+      if (!swap.has(it.uid)) return it;
+      const { assisted: _a, ...rest } = it; // eslint-disable-line no-unused-vars
+      return { ...rest, exerciseId: swap.get(it.uid) };
+    }),
+    ...ch.added.map(a => ({ ...newItem(a.exerciseId), sets: Math.max(1, a.sets) })),
+  ]));
+}

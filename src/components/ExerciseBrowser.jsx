@@ -18,7 +18,7 @@ import {
 
 const scrolls = {}; // rolagem por tela, restaurada ao voltar
 
-export default function ExerciseBrowser({ base, title, right, mode = 'browse', onPick, picked }) {
+export default function ExerciseBrowser({ base, title, subtitle, right, mode = 'browse', swap = false, onPick, picked }) {
   const all = useAllExercises();
   const { region, group } = useParams();
   const [params, setParams] = useSearchParams();
@@ -81,6 +81,7 @@ export default function ExerciseBrowser({ base, title, right, mode = 'browse', o
           : <h1>{title}</h1>}
         {right}
       </header>
+      {subtitle && <p className="muted small picker-sub">{subtitle}</p>}
 
       <div className="search">
         <input type="search" placeholder={region ? `Buscar em ${heading ?? ''}…` : 'Buscar exercício…'} value={q}
@@ -98,11 +99,11 @@ export default function ExerciseBrowser({ base, title, right, mode = 'browse', o
         : q.trim() ? (
           // busca: grade direto com tudo que casar (dentro da região/movimento atual, se houver)
           <Grid items={rankSearch(movement ? movement.items : region ? movements.flatMap(m => m.items) : list, q)}
-            mode={mode} onPick={onPick} picked={picked} detailPath={detailPath} emptyText="Nada encontrado." />
+            mode={mode} onPick={onPick} picked={picked} detailPath={detailPath} depth={depth} swap={swap} emptyText="Nada encontrado." />
         )
           : !region ? <RegionList list={list} onOpen={k => go(`${base}/m/${k}${qs}`)} />
             : !group ? <MovementList movements={movements} onOpen={m => go(`${base}/m/${region}/${m.key}${qs}`)} />
-              : <Grid items={movement?.items ?? []} mode={mode} onPick={onPick} picked={picked} detailPath={detailPath}
+              : <Grid items={movement?.items ?? []} mode={mode} onPick={onPick} picked={picked} detailPath={detailPath} depth={depth} swap={swap}
                   emptyText="Nenhuma variação com esse equipamento." />}
     </>
   );
@@ -170,14 +171,14 @@ function MovementList({ movements, onOpen }) {
   );
 }
 
-function Grid({ items, mode, onPick, picked, detailPath, emptyText }) {
+function Grid({ items, mode, onPick, picked, detailPath, depth, swap, emptyText }) {
   if (!items.length) return <p className="empty">{emptyText}</p>;
   return (
     <>
       <p className="count">{items.length} {items.length === 1 ? 'exercício' : 'exercícios'}
         {mode === 'pick' && <span className="muted"> · toque na imagem para ver detalhes</span>}</p>
       <ul className="ex-grid">
-        {items.map(e => <Card key={e.id} e={e} mode={mode} onPick={onPick} count={picked?.get(e.id)} to={detailPath(e)} />)}
+        {items.map(e => <Card key={e.id} e={e} mode={mode} onPick={onPick} count={picked?.get(e.id)} to={detailPath(e)} depth={depth} swap={swap} />)}
       </ul>
     </>
   );
@@ -189,7 +190,7 @@ function CardImage({ e }) {
     : <span className="ex-card-empty" aria-hidden="true">{e.name.slice(0, 1)}</span>;
 }
 
-function Card({ e, mode, onPick, count, to }) {
+function Card({ e, mode, onPick, count, to, depth, swap }) {
   const sub = equipmentLabel(e.equipment);
   if (mode !== 'pick') {
     return (
@@ -206,14 +207,14 @@ function Card({ e, mode, onPick, count, to }) {
   }
   return (
     <li className={count ? 'ex-card in' : 'ex-card'}>
-      <Link className="ex-card-img" to={to} aria-label={`Ver detalhes de ${e.name}`}>
+      <Link className="ex-card-img" to={to} state={{ d: depth + 1 }} aria-label={`Ver detalhes de ${e.name}`}>
         <CardImage e={e} />
         <span className="ex-card-info" aria-hidden="true">i</span>
       </Link>
-      <button className="ex-card-foot" onClick={() => onPick(e)} aria-label={count ? `${e.name}: no treino` : `Adicionar ${e.name}`}>
+      <button className="ex-card-foot" onClick={() => onPick(e)} aria-label={swap ? (count ? `${e.name}: exercício atual` : `Trocar por ${e.name}`) : count ? `${e.name}: no treino` : `Adicionar ${e.name}`}>
         <span className="ex-card-name">{e.name}</span>
         <span className="ex-card-sub">{sub}</span>
-        <span className={count ? 'pick-badge on' : 'pick-badge'}>{count ? `✓${count > 1 ? count : ''}` : '+'}</span>
+        <span className={count ? 'pick-badge on' : 'pick-badge'}>{count ? `✓${count > 1 ? count : ''}` : swap ? '⇄' : '+'}</span>
       </button>
     </li>
   );

@@ -5,17 +5,20 @@ import { useAllExercises, equipmentLabel, muscleLabel, imageUrl, variationSort }
 import { Thumb } from '../components/ExerciseBrowser.jsx';
 import { exerciseHistory } from '../progression.js';
 import { fmtSets, relativeDay, fmtKg } from '../format.js';
-import { useWorkoutPicker } from '../picker.js';
+import { useWorkoutPicker, useSessionPicker } from '../picker.js';
 
 const ProgressCharts = lazy(() => import('../components/ProgressCharts.jsx'));
 const ASSISTED_METRICS = [{ key: 'maxKg', title: 'Auxílio usado (menor = melhor)', unit: 'kg', lowerIsBetter: true }];
 
 export default function ExerciseDetail() {
   // /exercicio/:id (biblioteca) ou /treino/:id/adicionar/ex/:exId (escolhendo para um treino)
-  const { id: rawId, exId } = useParams();
+  // ou /sessao/:sid/adicionar/ex/:exId e /sessao/:sid/trocar/:uid/ex/:exId (durante uma sessão)
+  const { id: rawId, exId, sid, uid } = useParams();
   const id = exId ?? rawId;
-  const workoutId = exId ? rawId : null;
+  const workoutId = exId && !sid ? rawId : null;
   const pick = useWorkoutPicker(workoutId);
+  const spick = useSessionPicker(sid, uid);
+  const pickBase = sid ? (uid ? `/sessao/${sid}/trocar/${uid}` : `/sessao/${sid}/adicionar`) : workoutId ? `/treino/${workoutId}/adicionar` : null;
   const nav = useNavigate();
   const loc = useLocation();
   const all = useAllExercises();
@@ -60,7 +63,7 @@ export default function ExerciseDetail() {
             {variations.map(v => (
               <li key={v.id}>
                 <Link className="ex-row" replace state={loc.state}
-                  to={workoutId ? `/treino/${workoutId}/adicionar/ex/${encodeURIComponent(v.id)}` : `/exercicio/${encodeURIComponent(v.id)}`}>
+                  to={pickBase ? `${pickBase}/ex/${encodeURIComponent(v.id)}` : `/exercicio/${encodeURIComponent(v.id)}`}>
                   <Thumb e={v} />
                   <div className="ex-meta">
                     <div className="ex-name">{v.name}</div>
@@ -74,6 +77,8 @@ export default function ExerciseDetail() {
       )}
 
       {workoutId && pick.workout && <AddBar e={e} count={pick.picked.get(e.id) ?? 0} onPick={pick.onPick} nav={nav} />}
+      {sid && spick.session && <SessionBar e={e} swap={!!uid} count={spick.picked.get(e.id) ?? 0} onPick={spick.onPick}
+        back={() => nav(-((loc.state?.d ?? 1) + 1))} nav={nav} />}
     </>
   );
 }
@@ -86,6 +91,26 @@ function AddBar({ e, count, onPick, nav }) {
         ? <><span className="add-bar-in">✓ Já está no treino</span>
             <button className="btn danger" onClick={() => onPick(e)}>Remover</button></>
         : <button className="btn primary block" onClick={async () => { await onPick(e); nav(-1); }}>+ Adicionar ao treino</button>}
+    </div>
+  );
+}
+
+/** Barra fixa ao escolher um exercício de dentro de uma sessão (incluir hoje / trocar). */
+function SessionBar({ e, swap, count, onPick, back, nav }) {
+  if (swap) {
+    return (
+      <div className="add-bar">
+        {count
+          ? <span className="add-bar-in">✓ É o exercício atual</span>
+          : <button className="btn primary block" onClick={async () => { await onPick(e); back(); }}>⇄ Trocar por este (só hoje)</button>}
+      </div>
+    );
+  }
+  return (
+    <div className="add-bar">
+      {count
+        ? <span className="add-bar-in">✓ Já está no treino de hoje</span>
+        : <button className="btn primary block" onClick={async () => { await onPick(e); nav(-1); }}>+ Adicionar ao treino de hoje</button>}
     </div>
   );
 }

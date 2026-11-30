@@ -2,7 +2,8 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db.js';
 import { useExerciseMap } from '../exercises.js';
-import { isFilled, sessionVolume } from '../sessions.js';
+import { isFilled, sessionVolume, planChanges, updateSession } from '../sessions.js';
+import { applyPlanChanges } from '../workouts.js';
 import { exerciseHistory, summarizeExercise } from '../progression.js';
 import { fmtDuration, fmtKg, fmtSets, relativeDay } from '../format.js';
 import { Thumb } from '../components/ExerciseBrowser.jsx';
@@ -34,12 +35,13 @@ export default function SessionSummary() {
       if (cur.maxKg > bestKg) records.push({ exId, text: `Carga: ${fmtKg(cur.maxKg)} kg (antes ${fmtKg(bestKg)})` });
       else if (cur.e1rm > bestE + 0.01) records.push({ exId, text: `1RM estimado: ${fmtKg(Math.round(cur.e1rm))} kg (antes ${fmtKg(Math.round(bestE))})` });
     }
-    return { s, prev, records };
+    const w = s.workoutId ? await db.workouts.get(s.workoutId) : null;
+    return { s, prev, records, changes: planChanges(s, w) };
   }, [id]);
 
   if (data === undefined || !exMap) return null;
   if (!data) return <p className="empty">Sessão não encontrada. <Link to="/">Voltar</Link></p>;
-  const { s, prev, records } = data;
+  const { s, prev, records, changes } = data;
   const sets = s.exercises.reduce((n, e) => n + e.sets.filter(isFilled).length, 0);
   const vol = sessionVolume(s);
 
@@ -78,6 +80,10 @@ export default function SessionSummary() {
         </section>
       )}
 
+      {s.planChoice === 'saved'
+        ? <p className="muted small center">✓ As mudanças de hoje foram salvas no treino “{s.workoutName}”.</p>
+        : changes && !s.planChoice && <PlanChanges s={s} changes={changes} exMap={exMap} />}
+
       <h2 className="section-title">Exercícios</h2>
       <ul className="ex-list">
         {s.exercises.filter(e => e.sets.some(isFilled)).map(e => {
@@ -99,5 +105,29 @@ export default function SessionSummary() {
       <button className="btn primary block" style={{ marginTop: 20 }} onClick={() => nav('/', { replace: true })}>Concluir</button>
       <Link to={`/sessao/${s.id}`} className="btn ghost block center" style={{ marginTop: 6 }}>Ver ou editar sessão</Link>
     </>
+  );
+}
+
+/** Hoje o treino foi diferente do planejado: pergunta se as mudanças viram parte do treino. */
+function PlanChanges({ s, changes, exMap }) {
+  const name = id => exMap.get(id)?.name ?? 'Exercício';
+  const decide = async save => {
+    if (save) await applyPlanChanges(s.workoutId, changes);
+    await updateSession(s.id, x => ({ ...x, planChoice: save ? 'saved' : 'kept' }));
+  };
+  return (
+    <section className="card plan-changes">
+      <h2>Hoje foi diferente do treino</h2>
+      <ul>
+        {changes.swapped.map(c => <li key={`s${c.itemUid}`}><span className="pc-ic sw">⇄</span><span>{name(c.from)} → <strong>{name(c.to)}</strong></span></li>)}
+        {changes.added.map(c => <li key={`a${c.after}`}><span className="pc-ic add">+</span><span><strong>{name(c.exerciseId)}</strong> ({c.sets} {c.sets === 1 ? 'série' : 'séries'})</span></li>)}
+        {changes.removed.map(c => <li key={`r${c.itemUid}`}><span className="pc-ic rm">−</span><span>{name(c.exerciseId)}</span></li>)}
+      </ul>
+      <p className="muted small">Quer que essas mudanças fiquem no treino “{s.workoutName}” para as próximas vezes?</p>
+      <div className="btn-row">
+        <button className="btn" onClick={() => decide(false)}>Foi só hoje</button>
+        <button className="btn primary" onClick={() => decide(true)}>Salvar no treino</button>
+      </div>
+    </section>
   );
 }

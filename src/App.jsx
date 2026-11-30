@@ -12,6 +12,7 @@ import WorkoutPicker from './pages/WorkoutPicker.jsx';
 import ExerciseDetail from './pages/ExerciseDetail.jsx';
 import CardioForm from './pages/CardioForm.jsx';
 import SessionSummary from './pages/SessionSummary.jsx';
+import SessionPicker from './pages/SessionPicker.jsx';
 import Body, { BodyForm } from './pages/Body.jsx';
 import Progress, { CalendarPage } from './pages/Progress.jsx';
 import ScrollToTop from './components/ScrollToTop.jsx';
@@ -29,7 +30,7 @@ export default function App() {
   const { pathname } = useLocation();
   // sessão em andamento pertence à aba Treinos; sessões finalizadas, ao Histórico
   const active = useLiveQuery(() => getActiveSession(), []);
-  const inLive = !!active && pathname === `/sessao/${active.id}`;
+  const inLive = !!active && (pathname === `/sessao/${active.id}` || pathname.startsWith(`/sessao/${active.id}/`));
   const isOn = (t, isActive) => (inLive ? t.to === '/' : isActive || t.also?.some(p => pathname.startsWith(p)));
   return (
     <div className="app">
@@ -50,6 +51,14 @@ export default function App() {
           <Route path="/biblioteca/editar/:id" element={<CustomExerciseForm />} />
           <Route path="/sessao/:id" element={<Session />} />
           <Route path="/sessao/:id/resumo" element={<SessionSummary />} />
+          <Route path="/sessao/:sid/adicionar" element={<SessionPicker />} />
+          <Route path="/sessao/:sid/adicionar/m/:region" element={<SessionPicker />} />
+          <Route path="/sessao/:sid/adicionar/m/:region/:group" element={<SessionPicker />} />
+          <Route path="/sessao/:sid/adicionar/ex/:exId" element={<ExerciseDetail />} />
+          <Route path="/sessao/:sid/trocar/:uid" element={<SessionPicker />} />
+          <Route path="/sessao/:sid/trocar/:uid/m/:region" element={<SessionPicker />} />
+          <Route path="/sessao/:sid/trocar/:uid/m/:region/:group" element={<SessionPicker />} />
+          <Route path="/sessao/:sid/trocar/:uid/ex/:exId" element={<ExerciseDetail />} />
           <Route path="/cardio/novo" element={<CardioForm />} />
           <Route path="/cardio/:id" element={<CardioForm />} />
           <Route path="/progresso" element={<Progress />} />

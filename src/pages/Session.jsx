@@ -5,7 +5,7 @@ import { db } from '../db.js';
 import { useAllExercises, equipmentLabel, variationSort } from '../exercises.js';
 import {
   updateSession, addSet, removeSet, setField, swapExercise, saveNote, finishSession, deleteSession,
-  isFilled, sessionVolume, addDrop, removeDrop, setDropField, cleanSet, setAssisted,
+  isFilled, sessionVolume, addDrop, removeDrop, setDropField, cleanSet, setAssisted, removeFromSession,
 } from '../sessions.js';
 import { exerciseHistory, suggest } from '../progression.js';
 import { fmtClock, fmtSets, relativeDay, fmtKg, toLocalInput } from '../format.js';
@@ -71,6 +71,8 @@ export default function Session() {
           <ExerciseBlock key={ex.uid} s={s} ex={ex} index={i} exMap={exMap} all={all} ss={ssInfo[i]} />
         ))}
       </ol>
+
+      <Link to={`/sessao/${s.id}/adicionar`} state={{ d: 0 }} className="btn block add-ex-btn">+ Adicionar exercício{live ? ' (só hoje)' : ''}</Link>
 
       {live && <button className="btn primary block" onClick={finish}>Finalizar treino</button>}
       <button className="btn danger block" style={{ marginTop: 16 }} onClick={discard}>
@@ -152,6 +154,7 @@ function ExerciseBlock({ s, ex, index, exMap, all, ss }) {
             ? <Link to={`/exercicio/${encodeURIComponent(e.id)}`} className="ex-name plain sx-name">{e.name}</Link>
             : <span className="ex-name">Exercício removido</span>}
           {p && <span className="meta-chip">{p.sets} × {p.repMin === p.repMax ? p.repMin : `${p.repMin}–${p.repMax}`} reps</span>}
+          {ex.added && <span className="meta-chip extra">{ex.swapOf ? 'substituto · só hoje' : 'extra · só hoje'}</span>}
 
         </div>
         <button className="btn small ghost swap-btn" onClick={() => setSwapOpen(o => !o)}>{swapOpen ? 'Fechar' : 'Trocar'}</button>
@@ -161,6 +164,7 @@ function ExerciseBlock({ s, ex, index, exMap, all, ss }) {
         <AssistToggle on={assisted} onChange={on => setAssisted(s.id, ex.uid, on)} />
       )}
 
+      {swapOpen && <SwapMore s={s} ex={ex} name={e?.name} />}
       {swapOpen && <SwapList s={s} ex={ex} current={e} all={all} onDone={() => setSwapOpen(false)} />}
 
       <div className="ref">
@@ -293,7 +297,7 @@ function SwapList({ s, ex, current, all, onDone }) {
     onDone();
   }
 
-  if (!options.length) return <p className="muted small swap-empty">Não há variações cadastradas para este movimento.</p>;
+  if (!options.length) return null;
   if (pending) {
     return (
       <div className="swap-confirm">
@@ -307,6 +311,8 @@ function SwapList({ s, ex, current, all, onDone }) {
     );
   }
   return (
+    <>
+    <p className="swap-h">Variações do mesmo movimento</p>
     <ul className="ex-list swap-list">
       {options.map(o => (
         <li key={o.id}>
@@ -320,6 +326,25 @@ function SwapList({ s, ex, current, all, onDone }) {
         </li>
       ))}
     </ul>
+    </>
+  );
+}
+
+/** Abaixo das variações: trocar por qualquer exercício da biblioteca ou tirar o exercício só desta sessão. */
+function SwapMore({ s, ex, name }) {
+  const filled = ex.sets.filter(isFilled).length;
+  async function remove() {
+    const msg = filled
+      ? `Tirar ${name ?? 'este exercício'} do treino de hoje? As ${filled} série(s) registradas nele serão apagadas.`
+      : `Tirar ${name ?? 'este exercício'} do treino de hoje?`;
+    if (confirm(msg)) await removeFromSession(s.id, ex.uid);
+  }
+  return (
+    <div className="swap-more">
+      <Link className="btn block" to={`/sessao/${s.id}/trocar/${ex.uid}`} state={{ d: 0 }}>Escolher outro exercício na biblioteca ›</Link>
+      {filled > 0 && <p className="muted small">As {filled} série(s) já feitas ficam registradas neste exercício; o novo entra logo abaixo com as séries que faltam.</p>}
+      <button className="btn ghost block danger-text" onClick={remove}>Tirar do treino de hoje</button>
+    </div>
   );
 }
 

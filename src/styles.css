@@ -579,3 +579,12 @@ button.ex-row { width: 100%; background: none; border: 0; font: inherit; text-al
 .plan-changes .pc-ic.add { color: var(--accent); } .plan-changes .pc-ic.rm { color: var(--danger); } .plan-changes .pc-ic.sw { color: #7c3aed; }
 .plan-changes .btn-row { display: flex; gap: 8px; }
 .plan-changes .btn-row .btn { flex: 1; }
+
+/* ---------- Compartilhar / receber treino ---------- */
+.header-btns { display: flex; gap: 6px; align-items: center; }
+.receive-how { margin: 0 0 12px; font-size: 14px; }
+.receive-text { margin-top: 10px; width: 100%; }
+.receive-error { margin: 12px 0; }
+.receive-list { margin: 4px 0 8px; }
+.receive-warn { border: 1.5px solid color-mix(in srgb, #f59e0b 60%, transparent); }
+.receive-warn p { margin: 6px 0 10px; }

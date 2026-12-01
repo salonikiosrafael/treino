@@ -9,6 +9,7 @@ import { getActiveSession, startSession, lastDoneByWorkout } from '../sessions.j
 import { relativeDay, fmtClock } from '../format.js';
 import { daysSinceBackup, BACKUP_REMINDER_DAYS } from '../backup.js';
 import { useNow } from '../hooks.js';
+import { shareWorkout } from '../share.js';
 import { activitiesBetween, byDay, startOfWeek, addDays, dayKey } from '../activity.js';
 
 export default function Workouts() {
@@ -60,7 +61,10 @@ export default function Workouts() {
     <>
       <header className="page-header">
         <h1>Treinos</h1>
-        <button className="btn small primary" onClick={create}>+ Novo</button>
+        <span className="header-btns">
+          <Link to="/receber" className="btn small ghost">Receber</Link>
+          <button className="btn small primary" onClick={create}>+ Novo</button>
+        </span>
       </header>
 
       {active ? <ActiveBanner s={active} /> : next && <NextHero w={next} exMap={exMap} last={lastDone.get(next.id)} onStart={() => start(next)} />}
@@ -170,6 +174,10 @@ function WorkoutCard({ w, exMap, lastDone, isNext, pos, archived, first, lastInL
           <button disabled={first} onClick={() => moveWorkout(w.id, -1)}>↑ Subir</button>
           <button disabled={lastInList} onClick={() => moveWorkout(w.id, 1)}>↓ Descer</button>
           <button onClick={act(() => duplicateWorkout(w.id))}>Duplicar</button>
+          <button disabled={!w.items.length} onClick={act(async () => {
+            const r = await shareWorkout(w);
+            if (r === 'copied') alert('Mensagem copiada! Cole no WhatsApp (ou onde quiser) e envie.');
+          })}>Compartilhar</button>
           <button className="danger" onClick={async () => {
             if (confirm(`Excluir o treino “${w.name}”? O histórico das sessões feitas com ele é mantido.`)) {
               await deleteWorkout(w.id); setMenu(null);

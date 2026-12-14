@@ -32,7 +32,7 @@ export function summarizeExercise(session, exerciseId) {
   const repsAtMax = sets.filter(st => (st.kg ?? 0) === maxKg).reduce((a, st) => a + (st.reps ?? 0), 0);
   const volume = assisted ? 0 : sets.reduce((a, st) => a + setVolume(st), 0);
   const e1rm = assisted ? 0 : Math.max(...sets.map(st => epley(st.kg ?? 0, st.reps ?? 0)));
-  return { date: session.startedAt, sessionId: session.id, sets, maxKg, repsAtMax, volume, e1rm, assisted, gym: session.gym === 1 ? 1 : 0 };
+  return { date: session.startedAt, sessionId: session.id, sets, maxKg, repsAtMax, volume, e1rm, assisted, gym: Number.isInteger(session.gym) && session.gym >= 0 ? session.gym : 0 };
 }
 
 /** 1RM estimado (Epley). Com 1 repetição, é a própria carga. */

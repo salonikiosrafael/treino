@@ -7,7 +7,7 @@ import { cardioTitle, cardioDetails } from '../cardio.js';
 import { activitiesBetween } from '../activity.js';
 import { fmtWeekday, fmtTime, fmtDuration, fmtKg, relativeDay } from '../format.js';
 import { Thumb } from '../components/ExerciseBrowser.jsx';
-import { useGyms, gymOf } from '../gyms.js';
+import { useGyms, gymOf, gymName } from '../gyms.js';
 import CardioIcon from '../components/CardioIcon.jsx';
 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
@@ -84,7 +84,7 @@ function SessionRow({ s, exMap }) {
           <span>⏱ {fmtDuration(s.durationSec)}</span>
           <span>{plural(sets, 'série', 'séries')}</span>
           <span>{fmtKg(Math.round(sessionVolume(s)))} kg</span>
-          <span>📍 {gyms[gymOf(s)]}</span>
+          <span>📍 {gymName(gyms, gymOf(s))}</span>
         </div>
         {names.length > 0 && <div className="ex-sub h-names">{names.join(', ')}</div>}
       </div>

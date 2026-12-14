@@ -4,7 +4,7 @@ import { db, setSetting, requestPersistence } from '../db.js';
 import { applyTheme } from '../theme.js';
 import { exportBackup, readBackupFile, restoreBackup, summarize, BACKUP_REMINDER_DAYS } from '../backup.js';
 import { fmtDate, relativeDay } from '../format.js';
-import { useGyms, saveGymNames } from '../gyms.js';
+import { useGyms, saveGyms } from '../gyms.js';
 
 function BackupCard() {
   const lastBackupAt = useLiveQuery(() => db.settings.get('lastBackupAt').then(r => r?.value ?? null), []);
@@ -74,20 +74,30 @@ const THEMES = [['system', 'Automático'], ['light', 'Claro'], ['dark', 'Escuro'
 
 function GymsCard() {
   const gyms = useGyms();
-  const [names, setNames] = useState(null);
-  const cur = names ?? gyms;
-  const commit = () => { if (names) saveGymNames(names); };
+  const [draft, setDraft] = useState(null);
+  const cur = draft ?? gyms;
+  const visible = cur.map((g, i) => ({ ...g, i })).filter(g => !g.hidden);
+  const save = list => { setDraft(null); saveGyms(list); };
+  const rename = (i, name) => setDraft(cur.map((g, k) => (k === i ? { ...g, name } : g)));
+  const commit = () => { if (draft) save(draft.map(g => ({ ...g, name: g.name.trim().slice(0, 30) || 'Academia' }))); };
+  function remove(i) {
+    if (!confirm(`Remover “${cur[i].name}” da lista? Os treinos feitos lá continuam no histórico com esse nome.`)) return;
+    save(cur.map((g, k) => (k === i ? { ...g, hidden: true } : g)));
+  }
   return (
     <section className="card">
       <h2>Academias</h2>
-      <p className="muted small">No começo de cada treino você escolhe a academia (o app lembra a última). Em máquinas, polias e Smith, a referência principal é a da mesma academia, e a da outra aparece como apoio. Barra, halteres e peso corporal usam um histórico só.</p>
+      <p className="muted small">No começo de cada treino você escolhe a academia (o app lembra a última). Em máquinas, polias e Smith, a referência principal é a da mesma academia, e a das outras aparece como apoio. Barra, halteres e peso corporal usam um histórico só.</p>
       <div className="gym-fields">
-        {[0, 1].map(i => (
-          <label key={i}>{i === 0 ? 'Academia principal' : 'Segunda academia'}
-            <input value={cur[i]} maxLength={30} onChange={e => setNames(cur.map((n, k) => (k === i ? e.target.value : n)))} onBlur={commit} />
-          </label>
+        {visible.map((g, n) => (
+          <div key={g.i} className="gym-row">
+            <input value={g.name} maxLength={30} aria-label={`Nome da academia ${n + 1}`}
+              onChange={e => rename(g.i, e.target.value)} onBlur={commit} />
+            {visible.length > 1 && <button className="btn small ghost danger-text" onClick={() => remove(g.i)}>Remover</button>}
+          </div>
         ))}
       </div>
+      <button className="btn block gym-add" onClick={() => save([...cur, { name: `Academia ${visible.length + 1}` }])}>+ Adicionar academia</button>
     </section>
   );
 }

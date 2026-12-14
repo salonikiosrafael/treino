@@ -598,3 +598,8 @@ button.ex-row { width: 100%; background: none; border: 0; font: inherit; text-al
 .gym-fields { display: grid; gap: 10px; }
 .gym-fields label { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
 .gym-fields input { font: inherit; font-size: 16px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); color: var(--text); }
+.gym-chip { position: relative; }
+.gym-chip select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font-size: 16px; cursor: pointer; }
+.gym-row { display: flex; gap: 8px; align-items: center; }
+.gym-row input { flex: 1; min-width: 0; }
+.gym-add { margin-top: 10px; }

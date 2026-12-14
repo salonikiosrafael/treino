@@ -7,7 +7,7 @@ import { applyPlanChanges } from '../workouts.js';
 import { exerciseHistory, summarizeExercise } from '../progression.js';
 import { fmtDuration, fmtKg, fmtSets, relativeDay } from '../format.js';
 import { Thumb } from '../components/ExerciseBrowser.jsx';
-import { gymOf, splitsByGym, useGyms } from '../gyms.js';
+import { gymOf, gymName, splitsByGym, useGyms } from '../gyms.js';
 
 /** Resumo exibido ao finalizar uma sessão: números, comparação com a última vez do mesmo treino e recordes. */
 export default function SessionSummary() {
@@ -63,7 +63,7 @@ export default function SessionSummary() {
       <section className="summary-hero">
         <div className="sum-emoji" aria-hidden="true">{records.length ? '🏆' : '💪'}</div>
         <div className="sum-title">Treino concluído!</div>
-        <div className="sum-sub">{s.workoutName} · 📍 {gyms[gymOf(s)]}</div>
+        <div className="sum-sub">{s.workoutName} · 📍 {gymName(gyms, gymOf(s))}</div>
       </section>
 
       <div className="tiles">

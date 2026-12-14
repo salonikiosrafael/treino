@@ -6,7 +6,7 @@ import { Thumb } from '../components/ExerciseBrowser.jsx';
 import { exerciseHistory } from '../progression.js';
 import { fmtSets, relativeDay, fmtKg } from '../format.js';
 import { useWorkoutPicker, useSessionPicker } from '../picker.js';
-import { splitsByGym, useGyms } from '../gyms.js';
+import { splitsByGym, useGyms, gymName } from '../gyms.js';
 
 const ProgressCharts = lazy(() => import('../components/ProgressCharts.jsx'));
 const ASSISTED_METRICS = [{ key: 'maxKg', title: 'Auxílio usado (menor = melhor)', unit: 'kg', lowerIsBetter: true }];
@@ -155,11 +155,11 @@ function Progress({ history, split }) {
   return (
     <>
       <h2 className="section-title">Progresso <span className="muted small">· {history.length} {history.length === 1 ? 'sessão' : 'sessões'}</span></h2>
-      {normal.length > 0 && (split && normal.some(h => h.gym === 1)
+      {normal.length > 0 && (split && new Set(normal.map(h => h.gym)).size > 1
         // máquina/polia/Smith feitos nas duas academias: um bloco para cada (as cargas não se comparam)
-        ? [0, 1].filter(g => normal.some(h => h.gym === g)).map(g => (
+        ? [...new Set(normal.map(h => h.gym))].sort((a, b) => a - b).map(g => (
             <div key={g}>
-              <h3 className="opt-title">📍 {gyms[g]}</h3>
+              <h3 className="opt-title">📍 {gymName(gyms, g)}</h3>
               <ProgressBlock history={normal.filter(h => h.gym === g)} />
             </div>
           ))

@@ -14,7 +14,7 @@ import { useNow } from '../hooks.js';
 import { Thumb } from '../components/ExerciseBrowser.jsx';
 import NumField from '../components/NumField.jsx';
 import { AssistToggle } from './WorkoutEditor.jsx';
-import { useGyms, gymOf, setSessionGym, splitsByGym } from '../gyms.js';
+import { useGyms, gymOf, gymName, setSessionGym, splitsByGym } from '../gyms.js';
 
 /** Sessão em andamento (status 'active') ou edição de uma sessão do histórico (status 'done'). */
 export default function Session() {
@@ -102,10 +102,13 @@ function SessionHero({ s, live, gyms }) {
         <span><strong>{s.exercises.length}</strong> {s.exercises.length === 1 ? 'exercício' : 'exercícios'}</span>
         <span><strong>{fmtKg(Math.round(sessionVolume(s)))}</strong> kg</span>
       </div>
-      <button className="gym-chip" onClick={() => setSessionGym(s.id, 1 - g, { remember: live })}
-        aria-label={`Academia: ${gyms[g]}. Tocar para trocar para ${gyms[1 - g]}`}>
-        📍 {gyms[g]} <span className="gym-swap">trocar ⇄</span>
-      </button>
+      {/* seletor nativo (no iPhone abre a roda de opções) por cima do chip */}
+      <label className="gym-chip">
+        📍 {gymName(gyms, g)} <span className="gym-swap">trocar ▾</span>
+        <select aria-label="Academia" value={g} onChange={e => setSessionGym(s.id, Number(e.target.value), { remember: live })}>
+          {gyms.map((x, i) => (!x.hidden || i === g) && <option key={i} value={i}>{x.name}</option>)}
+        </select>
+      </label>
     </section>
   );
 }
@@ -147,11 +150,11 @@ function ExerciseBlock({ s, ex, index, exMap, all, ss, gyms }) {
   const g = gymOf(s);
   const same = sameMode && (split ? sameMode.filter(h => h.gym === g) : sameMode);
   const last = history === undefined ? undefined : same.at(-1) ?? null;
-  const otherLast = split && sameMode ? sameMode.filter(h => h.gym !== g).at(-1) ?? null : null;
+  const otherLast = split && sameMode ? sameMode.filter(h => h.gym !== g).at(-1) ?? null : null; // a mais recente de qualquer outra
   const showOther = otherLast && (!last || otherLast.date > last.date);
   const tip = s.status !== 'active' || !same ? null
     : same.length ? suggest(same, ex.planned, { bodyweight: e?.equipment === 'body only', assisted })
-      : otherLast ? { kind: 'hold', text: `Primeira vez nesta academia: use a carga da ${gyms[1 - g]} como ponto de partida e ajuste.` } : null;
+      : otherLast ? { kind: 'hold', text: `Primeira vez nesta academia: use como ponto de partida a carga de ${gymName(gyms, otherLast.gym)} e ajuste.` } : null;
   const [swapOpen, setSwapOpen] = useState(false);
   const p = ex.planned;
 
@@ -184,9 +187,9 @@ function ExerciseBlock({ s, ex, index, exMap, all, ss, gyms }) {
 
       <div className="ref">
         {last === undefined ? '…' : last
-          ? <><span className="ref-label">Última vez{assisted ? ' com auxílio' : ''}{split ? ` na ${gyms[g]}` : ''} · {relativeDay(last.date)}</span><span className="ref-sets">{fmtSets(last.sets) || '—'}</span></>
-          : <span className="muted">{split && otherLast ? `Primeira vez na ${gyms[g]}.` : assisted ? 'Primeira vez com auxílio neste exercício.' : 'Primeira vez neste exercício.'}</span>}
-        {showOther && <span className="ref-other">Na {gyms[1 - g]} · {relativeDay(otherLast.date)}: {fmtSets(otherLast.sets) || '—'}</span>}
+          ? <><span className="ref-label">Última vez{assisted ? ' com auxílio' : ''}{split ? ` · 📍 ${gymName(gyms, g)}` : ''} · {relativeDay(last.date)}</span><span className="ref-sets">{fmtSets(last.sets) || '—'}</span></>
+          : <span className="muted">{split && otherLast ? `Primeira vez nesta academia (📍 ${gymName(gyms, g)}).` : assisted ? 'Primeira vez com auxílio neste exercício.' : 'Primeira vez neste exercício.'}</span>}
+        {showOther && <span className="ref-other">📍 {gymName(gyms, otherLast.gym)} · {relativeDay(otherLast.date)}: {fmtSets(otherLast.sets) || '—'}</span>}
       </div>
       {tip && <div className={`tip tip-${tip.kind}`}>{tip.text}</div>}
 

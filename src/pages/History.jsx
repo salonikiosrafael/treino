@@ -7,6 +7,7 @@ import { cardioTitle, cardioDetails } from '../cardio.js';
 import { activitiesBetween } from '../activity.js';
 import { fmtWeekday, fmtTime, fmtDuration, fmtKg, relativeDay } from '../format.js';
 import { Thumb } from '../components/ExerciseBrowser.jsx';
+import { useGyms, gymOf } from '../gyms.js';
 import CardioIcon from '../components/CardioIcon.jsx';
 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
@@ -67,6 +68,7 @@ export function ActivityRow({ a, exMap }) {
 }
 
 function SessionRow({ s, exMap }) {
+  const gyms = useGyms();
   const sets = s.exercises.reduce((n, e) => n + e.sets.filter(isFilled).length, 0);
   const names = exMap ? s.exercises.filter(e => e.sets.some(isFilled)).map(e => exMap.get(e.exerciseId)?.name).filter(Boolean) : [];
   return (
@@ -82,6 +84,7 @@ function SessionRow({ s, exMap }) {
           <span>⏱ {fmtDuration(s.durationSec)}</span>
           <span>{plural(sets, 'série', 'séries')}</span>
           <span>{fmtKg(Math.round(sessionVolume(s)))} kg</span>
+          <span>📍 {gyms[gymOf(s)]}</span>
         </div>
         {names.length > 0 && <div className="ex-sub h-names">{names.join(', ')}</div>}
       </div>

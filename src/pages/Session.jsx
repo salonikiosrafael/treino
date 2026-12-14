@@ -14,6 +14,7 @@ import { useNow } from '../hooks.js';
 import { Thumb } from '../components/ExerciseBrowser.jsx';
 import NumField from '../components/NumField.jsx';
 import { AssistToggle } from './WorkoutEditor.jsx';
+import { useGyms, gymOf, setSessionGym, splitsByGym } from '../gyms.js';
 
 /** Sessão em andamento (status 'active') ou edição de uma sessão do histórico (status 'done'). */
 export default function Session() {
@@ -22,6 +23,7 @@ export default function Session() {
   const s = useLiveQuery(() => db.sessions.get(id), [id]);
   const all = useAllExercises();
   const exMap = useMemo(() => all && new Map(all.map(e => [e.id, e])), [all]);
+  const gyms = useGyms();
 
   // Ao sair da edição de uma sessão finalizada, descarta linhas de série deixadas vazias.
   useEffect(() => () => {
@@ -63,12 +65,12 @@ export default function Session() {
         {live && <button className="btn small primary" onClick={finish}>Finalizar</button>}
       </header>
 
-      <SessionHero s={s} live={live} />
+      <SessionHero s={s} live={live} gyms={gyms} />
       {!live && <HistoryMeta s={s} />}
 
       <ol className="sx-list">
         {s.exercises.map((ex, i) => (
-          <ExerciseBlock key={ex.uid} s={s} ex={ex} index={i} exMap={exMap} all={all} ss={ssInfo[i]} />
+          <ExerciseBlock key={ex.uid} s={s} ex={ex} index={i} exMap={exMap} all={all} ss={ssInfo[i]} gyms={gyms} />
         ))}
       </ol>
 
@@ -83,7 +85,8 @@ export default function Session() {
 }
 
 /** Cabeçalho colorido: nome, cronômetro (ou data) e progresso das séries. */
-function SessionHero({ s, live }) {
+function SessionHero({ s, live, gyms }) {
+  const g = gymOf(s);
   const total = s.exercises.reduce((n, e) => n + e.sets.length, 0);
   const done = s.exercises.reduce((n, e) => n + e.sets.filter(isFilled).length, 0);
   const pct = total ? Math.round((done / total) * 100) : 0;
@@ -99,6 +102,10 @@ function SessionHero({ s, live }) {
         <span><strong>{s.exercises.length}</strong> {s.exercises.length === 1 ? 'exercício' : 'exercícios'}</span>
         <span><strong>{fmtKg(Math.round(sessionVolume(s)))}</strong> kg</span>
       </div>
+      <button className="gym-chip" onClick={() => setSessionGym(s.id, 1 - g, { remember: live })}
+        aria-label={`Academia: ${gyms[g]}. Tocar para trocar para ${gyms[1 - g]}`}>
+        📍 {gyms[g]} <span className="gym-swap">trocar ⇄</span>
+      </button>
     </section>
   );
 }
@@ -128,15 +135,23 @@ function HistoryMeta({ s }) {
   );
 }
 
-function ExerciseBlock({ s, ex, index, exMap, all, ss }) {
+function ExerciseBlock({ s, ex, index, exMap, all, ss, gyms }) {
   const e = exMap.get(ex.exerciseId);
   const history = useLiveQuery(() => exerciseHistory(ex.exerciseId, { before: s.startedAt, excludeId: s.id }), [ex.exerciseId, s.startedAt, s.id]);
 
   const assisted = !!ex.assisted;
   // compara só com sessões feitas do mesmo jeito (com auxílio × sem auxílio)
-  const same = history && history.filter(h => !!h.assisted === assisted);
+  const sameMode = history && history.filter(h => !!h.assisted === assisted);
+  // máquina/polia/Smith: a referência principal é a da MESMA academia; a da outra aparece como apoio
+  const split = splitsByGym(e);
+  const g = gymOf(s);
+  const same = sameMode && (split ? sameMode.filter(h => h.gym === g) : sameMode);
   const last = history === undefined ? undefined : same.at(-1) ?? null;
-  const tip = s.status === 'active' && same ? suggest(same, ex.planned, { bodyweight: e?.equipment === 'body only', assisted }) : null;
+  const otherLast = split && sameMode ? sameMode.filter(h => h.gym !== g).at(-1) ?? null : null;
+  const showOther = otherLast && (!last || otherLast.date > last.date);
+  const tip = s.status !== 'active' || !same ? null
+    : same.length ? suggest(same, ex.planned, { bodyweight: e?.equipment === 'body only', assisted })
+      : otherLast ? { kind: 'hold', text: `Primeira vez nesta academia: use a carga da ${gyms[1 - g]} como ponto de partida e ajuste.` } : null;
   const [swapOpen, setSwapOpen] = useState(false);
   const p = ex.planned;
 
@@ -169,8 +184,9 @@ function ExerciseBlock({ s, ex, index, exMap, all, ss }) {
 
       <div className="ref">
         {last === undefined ? '…' : last
-          ? <><span className="ref-label">Última vez{assisted ? ' com auxílio' : ''} · {relativeDay(last.date)}</span><span className="ref-sets">{fmtSets(last.sets) || '—'}</span></>
-          : <span className="muted">{assisted ? 'Primeira vez com auxílio neste exercício.' : 'Primeira vez neste exercício.'}</span>}
+          ? <><span className="ref-label">Última vez{assisted ? ' com auxílio' : ''}{split ? ` na ${gyms[g]}` : ''} · {relativeDay(last.date)}</span><span className="ref-sets">{fmtSets(last.sets) || '—'}</span></>
+          : <span className="muted">{split && otherLast ? `Primeira vez na ${gyms[g]}.` : assisted ? 'Primeira vez com auxílio neste exercício.' : 'Primeira vez neste exercício.'}</span>}
+        {showOther && <span className="ref-other">Na {gyms[1 - g]} · {relativeDay(otherLast.date)}: {fmtSets(otherLast.sets) || '—'}</span>}
       </div>
       {tip && <div className={`tip tip-${tip.kind}`}>{tip.text}</div>}
 
@@ -181,7 +197,7 @@ function ExerciseBlock({ s, ex, index, exMap, all, ss }) {
           <span>Série</span><span>{assisted ? 'Auxílio' : 'kg'}</span><span>Reps</span><span>RIR</span><span />
         </div>
         {ex.sets.map((st, i) => (
-          <SetRow key={i} s={s} ex={ex} st={st} i={i} prev={last?.sets?.[i]} />
+          <SetRow key={i} s={s} ex={ex} st={st} i={i} prev={last ? last.sets?.[i] : otherLast?.sets?.[i]} />
         ))}
         <button className="add-set" onClick={() => addSet(s.id, ex.uid)}>+ Adicionar série</button>
       </div>

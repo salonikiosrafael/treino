@@ -4,6 +4,7 @@ import { db, setSetting, requestPersistence } from '../db.js';
 import { applyTheme } from '../theme.js';
 import { exportBackup, readBackupFile, restoreBackup, summarize, BACKUP_REMINDER_DAYS } from '../backup.js';
 import { fmtDate, relativeDay } from '../format.js';
+import { useGyms, saveGymNames } from '../gyms.js';
 
 function BackupCard() {
   const lastBackupAt = useLiveQuery(() => db.settings.get('lastBackupAt').then(r => r?.value ?? null), []);
@@ -71,6 +72,26 @@ function BackupCard() {
 
 const THEMES = [['system', 'Automático'], ['light', 'Claro'], ['dark', 'Escuro']];
 
+function GymsCard() {
+  const gyms = useGyms();
+  const [names, setNames] = useState(null);
+  const cur = names ?? gyms;
+  const commit = () => { if (names) saveGymNames(names); };
+  return (
+    <section className="card">
+      <h2>Academias</h2>
+      <p className="muted small">No começo de cada treino você escolhe a academia (o app lembra a última). Em máquinas, polias e Smith, a referência principal é a da mesma academia, e a da outra aparece como apoio. Barra, halteres e peso corporal usam um histórico só.</p>
+      <div className="gym-fields">
+        {[0, 1].map(i => (
+          <label key={i}>{i === 0 ? 'Academia principal' : 'Segunda academia'}
+            <input value={cur[i]} maxLength={30} onChange={e => setNames(cur.map((n, k) => (k === i ? e.target.value : n)))} onBlur={commit} />
+          </label>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 export default function Settings() {
   const theme = useLiveQuery(() => db.settings.get('theme').then(r => r?.value ?? 'system'), []);
   const [persist, setPersist] = useState(null);
@@ -89,6 +110,7 @@ export default function Settings() {
   return (
     <>
       <header className="page-header"><h1>Ajustes</h1></header>
+      <GymsCard />
       <section className="card">
         <h2>Aparência</h2>
         <div className="segmented" role="radiogroup">

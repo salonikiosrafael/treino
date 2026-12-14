@@ -6,6 +6,7 @@ import { Thumb } from '../components/ExerciseBrowser.jsx';
 import { exerciseHistory } from '../progression.js';
 import { fmtSets, relativeDay, fmtKg } from '../format.js';
 import { useWorkoutPicker, useSessionPicker } from '../picker.js';
+import { splitsByGym, useGyms } from '../gyms.js';
 
 const ProgressCharts = lazy(() => import('../components/ProgressCharts.jsx'));
 const ASSISTED_METRICS = [{ key: 'maxKg', title: 'Auxílio usado (menor = melhor)', unit: 'kg', lowerIsBetter: true }];
@@ -47,7 +48,7 @@ export default function ExerciseDetail() {
           <span className="chips-wrap">{e.secondary.map(m => <span key={m} className="fact-chip">{muscleLabel(m)}</span>)}</span></div>}
       </section>
 
-      <Progress history={history} />
+      <Progress history={history} split={splitsByGym(e)} />
 
       {e.instructions.length > 0 && (
         <section className="card">
@@ -144,7 +145,8 @@ function AnimatedImages({ images, name }) {
   );
 }
 
-function Progress({ history }) {
+function Progress({ history, split }) {
+  const gyms = useGyms();
   if (!history) return null;
   if (!history.length) return <p className="muted small center progress-empty">Os gráficos de evolução aparecem depois da primeira sessão com este exercício.</p>;
   // sessões no gravitron (kg = ajuda) ficam separadas das normais: as escalas são opostas
@@ -153,7 +155,15 @@ function Progress({ history }) {
   return (
     <>
       <h2 className="section-title">Progresso <span className="muted small">· {history.length} {history.length === 1 ? 'sessão' : 'sessões'}</span></h2>
-      {normal.length > 0 && <ProgressBlock history={normal} />}
+      {normal.length > 0 && (split && normal.some(h => h.gym === 1)
+        // máquina/polia/Smith feitos nas duas academias: um bloco para cada (as cargas não se comparam)
+        ? [0, 1].filter(g => normal.some(h => h.gym === g)).map(g => (
+            <div key={g}>
+              <h3 className="opt-title">📍 {gyms[g]}</h3>
+              <ProgressBlock history={normal.filter(h => h.gym === g)} />
+            </div>
+          ))
+        : <ProgressBlock history={normal} />)}
       {assisted.length > 0 && (
         <>
           {normal.length > 0 && <h3 className="opt-title">Com auxílio (gravitron)</h3>}

@@ -7,13 +7,16 @@ import { applyPlanChanges } from '../workouts.js';
 import { exerciseHistory, summarizeExercise } from '../progression.js';
 import { fmtDuration, fmtKg, fmtSets, relativeDay } from '../format.js';
 import { Thumb } from '../components/ExerciseBrowser.jsx';
+import { gymOf, splitsByGym, useGyms } from '../gyms.js';
 
 /** Resumo exibido ao finalizar uma sessão: números, comparação com a última vez do mesmo treino e recordes. */
 export default function SessionSummary() {
   const { id } = useParams();
   const nav = useNavigate();
   const exMap = useExerciseMap();
+  const gyms = useGyms();
   const data = useLiveQuery(async () => {
+    if (!exMap) return undefined;
     const s = await db.sessions.get(id);
     if (!s) return null;
     const prev = (await db.sessions.where('workoutId').equals(s.workoutId).toArray())
@@ -23,7 +26,10 @@ export default function SessionSummary() {
     const records = [];
     for (const exId of ids) {
       const cur = summarizeExercise(s, exId);
-      const hist = (await exerciseHistory(exId, { before: s.startedAt, excludeId: s.id })).filter(h => !!h.assisted === !!cur?.assisted);
+      // máquina/polia/Smith: recorde só vale contra a mesma academia
+      const split = splitsByGym(exMap.get(exId));
+      const hist = (await exerciseHistory(exId, { before: s.startedAt, excludeId: s.id }))
+        .filter(h => !!h.assisted === !!cur?.assisted && (!split || h.gym === gymOf(s)));
       if (!cur || !hist.length) continue;
       if (cur.assisted) {
         const least = Math.min(...hist.map(h => h.maxKg));
@@ -37,7 +43,7 @@ export default function SessionSummary() {
     }
     const w = s.workoutId ? await db.workouts.get(s.workoutId) : null;
     return { s, prev, records, changes: planChanges(s, w) };
-  }, [id]);
+  }, [id, exMap]);
 
   if (data === undefined || !exMap) return null;
   if (!data) return <p className="empty">Sessão não encontrada. <Link to="/">Voltar</Link></p>;
@@ -57,7 +63,7 @@ export default function SessionSummary() {
       <section className="summary-hero">
         <div className="sum-emoji" aria-hidden="true">{records.length ? '🏆' : '💪'}</div>
         <div className="sum-title">Treino concluído!</div>
-        <div className="sum-sub">{s.workoutName}</div>
+        <div className="sum-sub">{s.workoutName} · 📍 {gyms[gymOf(s)]}</div>
       </section>
 
       <div className="tiles">

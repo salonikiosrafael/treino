@@ -9,11 +9,13 @@ export async function startSession(workoutId) {
   const w = await db.workouts.get(workoutId);
   if (!w) throw new Error('Treino não encontrado');
   const notes = await db.exerciseNotes.bulkGet(w.items.map(it => it.exerciseId));
+  const gymRow = await db.settings.get('lastGym'); // academia: a última escolhida (ver gyms.js)
   const s = withIds({
     id: newId('s'),
     workoutId: w.id,
     workoutName: w.name || 'Sem nome',
     status: 'active',
+    gym: gymRow?.value === 1 ? 1 : 0,
     startedAt: Date.now(),
     finishedAt: null,
     durationSec: null,
